@@ -1,0 +1,15 @@
+/* AngleQuest Simulation Stations Custom Styles */
+
+.station-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.station-input-dial {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+}
+
+.station-success-glow {
+  box-shadow: 0 0 35px rgba(74, 222, 128, 0.45);
+}

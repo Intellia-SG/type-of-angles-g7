@@ -1,0 +1,55 @@
+:root {
+  color-scheme: dark;
+  --bg-cosmic: radial-gradient(ellipse at 30% 20%, #2d1b6b 0%, #1a0f4e 30%, #0d0a2e 65%, #080520 100%);
+  --bg-cosmic-overlay: linear-gradient(180deg, #581ceb0f 0%, transparent 50%, #08052066 100%);
+  --color-primary: #8b5cf6;
+  --color-gold: #facc15;
+  --color-gold-hover: #fef08a;
+  --color-text-light: #ffffff;
+  --color-text-muted: #cbd5e1;
+  --color-text-subtle: #94a3b8;
+  
+  --glass-bg: #2e1e5a85;
+  --glass-bg-strong: #1e143cb8;
+  --glass-border: #ffffff24;
+  --glass-shadow: 0 16px 48px #0000008c;
+  --glass-blur: blur(22px);
+
+  --color-wonder: #c084fc;
+  --color-story: #fb923c;
+  --color-simulate: #38bdf8;
+  --color-play: #4ade80;
+  --color-reflect: #818cf8;
+
+  /* 10 World Accents */
+  --world-0: #38bdf8; /* Ray Runway - Sky Cyan */
+  --world-1: #a855f7; /* Protractor Plaza - Precision Purple */
+  --world-2: #ec4899; /* Mirror Junction - Reflection Pink */
+  --world-3: #3b82f6; /* Straight Beam Bridge - Beam Blue */
+  --world-4: #f59e0b; /* Rooftop Radial - Solar Amber */
+  --world-5: #10b981; /* Type Detective - Inspector Emerald */
+  --world-6: #06b6d4; /* Cable Crossing Combo - High-tension Teal */
+  --world-7: #f97316; /* Skyline Hub Challenge - Hub Orange */
+  --world-8: #8b5cf6; /* Grand Tower Mix - Grand Violet */
+  --world-9: #f43f5e; /* Opening Day Showcase - Celebration Rose */
+
+  /* Measured Header Height (defaults to 68px before measurement) */
+  --header-h: 68px;
+
+  --space-xs: clamp(4px, .8vh, 8px);
+  --space-sm: clamp(8px, 1.5vh, 16px);
+  --space-md: clamp(12px, 2vh, 24px);
+  --space-lg: clamp(16px, 3vh, 32px);
+  --space-xl: clamp(20px, 4.5vh, 48px);
+
+  --fs-main-heading: clamp(36px, 5.8vh, 68px);
+  --fs-section-heading: clamp(27px, 4.4vh, 50px);
+  --fs-learning-objective: clamp(21px, 3.5vh, 36px);
+  --fs-question-text: clamp(22px, 3.2vw, 36px);
+  --fs-important-numbers: clamp(30px, 5vh, 56px);
+  --fs-body-text: clamp(17px, 2.3vh, 23px);
+  --fs-button-text: clamp(17px, 2.5vh, 25px);
+  --fs-caption: clamp(15px, 2vh, 19px);
+
+  font-family: Nunito, Inter, system-ui, -apple-system, sans-serif;
+}
