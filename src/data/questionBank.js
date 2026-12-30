@@ -23,7 +23,13 @@ function assembleOptions(correctOption, distractorCandidates = []) {
   const optionsSet = new Set([correctOption]);
   for (const d of distractorCandidates) {
     if (d !== undefined && d !== null && d !== '') {
-      optionsSet.add(d);
+      const m = String(d).match(/^(-?\d+)°$/);
+      if (m) {
+        const val = Number(m[1]);
+        if (val > 0 && val < 360) optionsSet.add(d);
+      } else {
+        optionsSet.add(d);
+      }
     }
   }
 
@@ -255,7 +261,8 @@ function generatePointSumQuestion(id, worldIndex) {
   const correct = 360 - sumKnown;
   const correctOption = `${correct}°`;
 
-  const dist180 = `${Math.abs(180 - (a1 + a2)) % 180}°`;
+  const dist180Val = Math.abs(180 - (a1 + a2)) % 180;
+  const dist180 = dist180Val > 0 ? `${dist180Val}°` : `${correct + 25}°`;
   const distSlip1 = `${correct + 15}°`;
   const distSlip2 = `${Math.max(15, correct - 15)}°`;
 
@@ -285,7 +292,7 @@ function generateAlgebraicQuestion(id, worldIndex) {
   const isStraight = Math.random() > 0.5;
 
   if (isStraight) {
-    const xVal = cleanAngle({ pool: 'mult5', min: 15, max: 45 });
+    const xVal = cleanAngle({ pool: 'mult5', min: 15, max: 65, avoid: [45] });
     const coeff = 2;
     const angleVal = coeff * xVal;
     const partner = 180 - angleVal;
@@ -313,7 +320,7 @@ function generateAlgebraicQuestion(id, worldIndex) {
       visualData: { angle1: partner, label1: `${partner}°`, label2: `${coeff}x°` }
     };
   } else {
-    const xVal = cleanAngle({ pool: 'mult5', min: 15, max: 50 });
+    const xVal = cleanAngle({ pool: 'mult5', min: 15, max: 70, avoid: [45] });
     const angle = 2 * xVal;
 
     const correctOption = `x = ${xVal}`;
@@ -368,7 +375,7 @@ function generateCompositeVerticalStraightQuestion(id, worldIndex) {
     explanation: `Step 1: Vertically opposite angles match at ${theta}°. Step 2: The walkway beam is a straight line, so angle y and ${theta}° sum to 180°. y = 180° − ${theta}° = ${supplement}°.`,
     hint1: "Identify the straight line and apply the 180° straight line sum rule.",
     hint2: `Calculate 180 − ${theta} = ${supplement}°.`,
-    visualData: { l1: `${theta}°`, l2: 'x°', l3: 'y°' }
+    visualData: { theta, l1: `${theta}°`, l2: 'x°', l3: 'y°' }
   };
 }
 
@@ -474,3 +481,23 @@ function generateRealWorldQuestion(id, worldIndex) {
     visualData: sc.visualData
   };
 }
+
+/**
+ * Generate a full session of questions for PlayPhase modes
+ */
+export function generateSession(worldIndex, modeId = 'independent') {
+  const counts = {
+    guided: 5,
+    independent: 10,
+    timed: 8,
+    boss: 5
+  };
+  const count = counts[modeId] || 10;
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    list.push(makeQuestion(worldIndex));
+  }
+  return list;
+}
+
+export { WORLDS };

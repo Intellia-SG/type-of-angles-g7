@@ -4,31 +4,45 @@ import { FloatingSymbols } from '../shared/FloatingNumbers.jsx';
 import { narrate, stopNarration } from '../../utils/audio.js';
 import {
   reflectNarration,
-  reflectCompleteNarration
+  reflectCompleteNarration,
+  playCorrectNarration,
+  playWrongNarration
 } from '../../utils/narration.js';
 import { WORLDS } from '../../config/worlds.config.js';
 
 const RECAP_QUESTIONS = [
   {
-    id: 1,
-    q: "Two lines cross. One of the four angles formed is 65°. What is the angle directly opposite it?",
-    options: ['65°', '115°', '25°', '295°'],
-    correct: '65°',
-    explanation: 'Vertically opposite angles formed by intersecting lines are always identical in measure!'
+    id: 'recap-1',
+    prompt: 'Two straight bridge cables cross. One of the angles formed is 65°. What is the angle directly opposite it?',
+    options: [
+      { text: '65° (Vertically opposite angles are always equal)', correct: true },
+      { text: '115° (Subtract from 180°)', correct: false },
+      { text: '25° (Subtract from 90°)', correct: false },
+      { text: '295° (Subtract from 360°)', correct: false }
+    ],
+    explanation: 'Vertically opposite angles formed when two straight lines intersect are ALWAYS identical in measure!'
   },
   {
-    id: 2,
-    q: "A straight beam is split into two angles. One is 118°. What is the other?",
-    options: ['62°', '72°', '118°', '242°'],
-    correct: '62°',
+    id: 'recap-2',
+    prompt: 'A straight steel roof beam is split into two angles. One angle measures 118°. What is the partner angle?',
+    options: [
+      { text: '62° (Because angles on a straight line sum to 180°)', correct: true },
+      { text: '118° (Same as the given angle)', correct: false },
+      { text: '72° (Mis-subtracted from 180°)', correct: false },
+      { text: '242° (Subtracted from 360°)', correct: false }
+    ],
     explanation: 'Angles on a straight line always add up to 180°: 180° − 118° = 62°.'
   },
   {
-    id: 3,
-    q: "Which of these is a reflex angle?",
-    options: ['210°', '89°', '90°', '175°'],
-    correct: '210°',
-    explanation: 'A reflex angle is strictly greater than 180° and less than 360°. 210° is reflex!'
+    id: 'recap-3',
+    prompt: 'Which angle measure is a REFLEX angle?',
+    options: [
+      { text: '210° (Strictly greater than 180° and less than 360°)', correct: true },
+      { text: '175° (Between 90° and 180°)', correct: false },
+      { text: '90° (Quarter-turn right angle)', correct: false },
+      { text: '89° (Less than 90°)', correct: false }
+    ],
+    explanation: 'A reflex angle bends past a straight line (> 180° and < 360°). 210° is a reflex angle!'
   }
 ];
 
@@ -36,154 +50,176 @@ export function ReflectPhase({
   xp = 0,
   stars = 0,
   bestStreak = 0,
-  worldResults = [],
-  muted,
+  worldResults = Array(10).fill(null),
+  muted = false,
   onComplete
 }) {
   const [recapIdx, setRecapIdx] = useState(0);
   const [recapAnswers, setRecapAnswers] = useState({});
-  const [recapSubmitted, setRecapSubmitted] = useState(false);
+  const [recapCompleted, setRecapCompleted] = useState(false);
   const [reflectionText, setReflectionText] = useState('');
+  const [recapFeedback, setRecapFeedback] = useState(null);
+
   const minLength = 10;
+  const currentRecapQ = RECAP_QUESTIONS[recapIdx];
 
   useEffect(() => {
-    narrate(reflectNarration(), !muted);
+    if (!muted) {
+      narrate(reflectNarration(), true);
+    }
     return () => stopNarration();
   }, [muted]);
 
-  const currentRecap = RECAP_QUESTIONS[recapIdx];
+  const handleRecapSelect = (opt) => {
+    const isCorrect = opt.correct;
+    setRecapAnswers((prev) => ({ ...prev, [currentRecapQ.id]: opt.text }));
 
-  const handleSelectRecap = (ans) => {
-    setRecapAnswers(prev => ({ ...prev, [recapIdx]: ans }));
-  };
-
-  const nextRecap = () => {
-    if (recapIdx < RECAP_QUESTIONS.length - 1) {
-      setRecapIdx(i => i + 1);
+    if (isCorrect) {
+      if (!muted) narrate(playCorrectNarration(recapIdx + 1), true);
+      setRecapFeedback({ status: 'correct', text: currentRecapQ.explanation });
     } else {
-      setRecapSubmitted(true);
+      if (!muted) narrate(playWrongNarration(recapIdx), true);
+      setRecapFeedback({ status: 'wrong', text: `Review the rule: ${currentRecapQ.explanation}` });
     }
   };
 
-  const prevRecap = () => {
-    if (recapIdx > 0) setRecapIdx(i => i - 1);
+  const handleNextRecap = () => {
+    setRecapFeedback(null);
+    if (recapIdx < RECAP_QUESTIONS.length - 1) {
+      setRecapIdx((i) => i + 1);
+    } else {
+      setRecapCompleted(true);
+    }
   };
 
-  const handleSubmitLesson = () => {
-    narrate(reflectCompleteNarration(), !muted);
+  const handleSubmit = () => {
+    if (!muted) {
+      narrate(reflectCompleteNarration(), true);
+    }
     try {
-      confetti({ particleCount: 120, spread: 80, origin: { y: 0.5 } });
-    } catch (e) {}
+      confetti({ particleCount: 140, spread: 80, origin: { y: 0.6 } });
+    } catch (e) {
+      // Ignore
+    }
     onComplete();
   };
 
   const charCount = reflectionText.trim().length;
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-3 sm:p-5 relative overflow-hidden select-none z-10">
+    <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-2 sm:p-4 relative overflow-hidden select-none z-10">
       <FloatingSymbols />
 
-      {/* Main Glass Card Frame */}
-      <div className="w-full max-w-4xl max-h-[94vh] bg-[#160b38]/95 border-2 border-purple-400/40 rounded-3xl p-5 sm:p-7 shadow-2xl backdrop-blur-md flex flex-col items-center fade-in-up z-20 my-auto overflow-hidden">
-        {/* Glowing Accent Line */}
-        <div className="w-24 h-2 bg-purple-400 rounded-full mb-2.5 shadow-[0_0_18px_rgba(168,85,247,0.85)] shrink-0" />
+      <div className="w-full max-w-4xl reflect-card bg-[#160b38]/95 border-2 border-purple-400/40 rounded-3xl p-4 sm:p-6 shadow-2xl backdrop-blur-md flex flex-col items-center fade-in-up z-20 my-auto overflow-y-auto">
+        <div className="phase-band phase-band--reflect shrink-0" />
 
-        {/* Main Title */}
-        <h2 className="font-display font-900 text-2xl sm:text-3xl text-white mb-3 flex items-center gap-2 shrink-0">
-          <span className="text-3xl sm:text-4xl">🏆</span>
-          <span>Reflect & Skyline Certification</span>
-        </h2>
+        <div className="w-full flex items-center justify-between mb-2.5 shrink-0">
+          <div className="w-16 hidden sm:block" />
+          <h2 className="font-display font-black text-xl sm:text-3xl text-white flex items-center gap-2">
+            <span className="text-2xl sm:text-3xl">🏆</span>
+            <span>Engineer Debrief & Scorecard</span>
+          </h2>
+          <button
+            onClick={() => !muted && narrate(reflectNarration(), true)}
+            disabled={muted}
+            title="Hear Alice"
+            className="px-2.5 py-0.5 rounded-full bg-purple-900/70 hover:bg-purple-800 border border-purple-400/40 text-xs font-extrabold text-purple-100 cursor-pointer disabled:opacity-40"
+          >
+            🔊 Alice
+          </button>
+        </div>
 
-        {/* Phase Sub-step: 3 Conceptual Recap Questions */}
-        {!recapSubmitted ? (
-          <div className="w-full flex flex-col items-center gap-3 my-auto flex-1 min-h-0 justify-center">
-            <div className="w-full flex items-center justify-between text-xs font-bold text-slate-300">
-              <span className="text-amber-300 uppercase tracking-wide">
-                ✦ Conceptual Recap Quiz ({recapIdx + 1} of 3)
+        {/* PART 1: 3-QUESTION CONCEPTUAL RECAP WITH IMMEDIATE FEEDBACK */}
+        {!recapCompleted && currentRecapQ && (
+          <div className="w-full bg-[#1e1044]/95 border-2 border-purple-400/40 rounded-2xl p-4 sm:p-5 flex flex-col items-center gap-3 mb-2 shrink-0 fade-in-up">
+            <div className="w-full flex items-center justify-between">
+              <span className="text-xs sm:text-sm font-bold text-amber-300 uppercase tracking-wider">
+                📝 Conceptual Debrief Quiz (Question {recapIdx + 1} of 3)
               </span>
-              <span>Question {recapIdx + 1} / 3</span>
+              <span className="text-xs sm:text-sm text-slate-300 font-bold hidden sm:inline">
+                Angle Types & Relationships
+              </span>
             </div>
 
-            {/* Recap Question Box */}
-            <div className="w-full bg-[#0c0422] border-2 border-purple-400/40 rounded-2xl p-5 flex flex-col items-center shadow-inner">
-              <p className="font-display font-900 text-white text-lg sm:text-xl text-center mb-4">
-                {currentRecap.q}
-              </p>
+            <p className="font-display font-black text-base sm:text-xl text-white text-center leading-snug">
+              {currentRecapQ.prompt}
+            </p>
 
-              {/* Options */}
-              <div className="grid grid-cols-2 gap-3 w-full max-w-lg">
-                {currentRecap.options.map((opt) => {
-                  const isSelected = recapAnswers[recapIdx] === opt;
-                  return (
-                    <button
-                      key={opt}
-                      onClick={() => handleSelectRecap(opt)}
-                      className={`py-3 px-4 rounded-xl font-display font-bold text-base transition cursor-pointer border ${
-                        isSelected
-                          ? 'bg-amber-500 text-slate-950 border-amber-300 shadow-md font-900'
-                          : 'bg-[#180a36] hover:bg-[#251052] text-slate-200 border-white/15'
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  );
-                })}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
+              {currentRecapQ.options.map((opt, oi) => {
+                const isSelected = recapAnswers[currentRecapQ.id] === opt.text;
+                const isCorrect = opt.correct;
+                const showResult = isSelected && recapFeedback;
+
+                return (
+                  <button
+                    key={oi}
+                    onClick={() => handleRecapSelect(opt)}
+                    className={`p-3 rounded-xl border-2 font-display text-xs sm:text-sm text-left transition cursor-pointer flex items-center justify-between ${
+                      showResult
+                        ? isCorrect
+                          ? 'border-emerald-400 bg-emerald-950/80 text-white'
+                          : 'border-rose-400 bg-rose-950/80 text-white'
+                        : isSelected
+                        ? 'border-amber-400 bg-[#32175c] text-white'
+                        : 'border-white/15 bg-white/5 text-slate-200 hover:border-cyan-400'
+                    }`}
+                  >
+                    <span className="flex-1 font-bold">{opt.text}</span>
+                    <span className="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-xs font-mono ml-2 shrink-0">
+                      {String.fromCharCode(65 + oi)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {recapFeedback && (
+              <div className="w-full flex flex-col sm:flex-row items-center justify-between mt-1 gap-2">
+                <span
+                  className={`text-xs sm:text-sm font-extrabold text-left ${
+                    recapFeedback.status === 'correct' ? 'text-emerald-300' : 'text-rose-300'
+                  }`}
+                >
+                  {recapFeedback.text}
+                </span>
+                <button
+                  onClick={handleNextRecap}
+                  className="btn-gold text-xs sm:text-sm font-black py-2 px-6 rounded-full shrink-0 cursor-pointer shadow-lg hover:scale-105 transition"
+                >
+                  {recapIdx < RECAP_QUESTIONS.length - 1 ? 'Next Question →' : 'View Final Scorecard ✓'}
+                </button>
               </div>
-            </div>
-
-            {/* Recap Step Footer */}
-            <div className="flex items-center justify-between w-full max-w-lg mt-2">
-              <button
-                disabled={recapIdx === 0}
-                onClick={prevRecap}
-                className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-              >
-                ← Previous
-              </button>
-
-              <button
-                disabled={!recapAnswers[recapIdx]}
-                onClick={nextRecap}
-                className="btn-gold text-xs sm:text-sm px-6 py-2 rounded-full font-black shadow-lg disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              >
-                {recapIdx < RECAP_QUESTIONS.length - 1 ? 'Next Question →' : 'View Scorecard 📊'}
-              </button>
-            </div>
+            )}
           </div>
-        ) : (
-          /* Scorecard & Reflection Section */
-          <div className="w-full flex flex-col items-center overflow-y-auto flex-1 min-h-0 py-1">
-            {/* Top 3 Score Cards (Total XP | Stars | Best Streak) */}
+        )}
+
+        {/* PART 2: SCORECARD & REFLECTION */}
+        {recapCompleted && (
+          <div className="w-full flex flex-col items-center fade-in-up">
             <div className="grid grid-cols-3 gap-3 w-full mb-3 shrink-0">
-              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-3 sm:p-4 flex flex-col items-center text-center shadow-lg">
-                <span className="text-2xl mb-0.5">✨</span>
-                <span className="font-display font-900 text-2xl sm:text-3xl text-amber-400">
-                  {xp}
-                </span>
-                <span className="text-xs font-900 text-slate-200">Total XP</span>
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-2.5 sm:p-3 flex flex-col items-center text-center shadow-lg">
+                <span className="text-xl mb-0.5">✨</span>
+                <span className="font-display font-black text-2xl sm:text-3xl text-amber-400">{xp}</span>
+                <span className="text-xs font-black text-slate-200">Total XP</span>
               </div>
 
-              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-3 sm:p-4 flex flex-col items-center text-center shadow-lg">
-                <span className="text-2xl mb-0.5">⭐</span>
-                <span className="font-display font-900 text-2xl sm:text-3xl text-amber-400">
-                  {stars} / 30
-                </span>
-                <span className="text-xs font-900 text-slate-200">Stars Earned</span>
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-2.5 sm:p-3 flex flex-col items-center text-center shadow-lg">
+                <span className="text-xl mb-0.5">⭐</span>
+                <span className="font-display font-black text-2xl sm:text-3xl text-amber-400">{stars} / 30</span>
+                <span className="text-xs font-black text-slate-200">Stars</span>
               </div>
 
-              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-3 sm:p-4 flex flex-col items-center text-center shadow-lg">
-                <span className="text-2xl mb-0.5">🔥</span>
-                <span className="font-display font-900 text-2xl sm:text-3xl text-amber-400">
-                  {bestStreak}
-                </span>
-                <span className="text-xs font-900 text-slate-200">Best Streak</span>
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-2.5 sm:p-3 flex flex-col items-center text-center shadow-lg">
+                <span className="text-xl mb-0.5">🔥</span>
+                <span className="font-display font-black text-2xl sm:text-3xl text-amber-400">{bestStreak}</span>
+                <span className="text-xs font-black text-slate-200">Best Streak</span>
               </div>
             </div>
 
-            {/* WORLD RESULTS Grid */}
             <div className="w-full flex flex-col items-center mb-3 shrink-0">
-              <span className="text-xs font-900 text-amber-400 tracking-wider uppercase mb-1.5">
-                DISTRICT STARS GRID
+              <span className="text-xs font-black text-amber-400 tracking-wider uppercase mb-1.5">
+                SKYLINE WORLD RESULTS
               </span>
               <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 w-full">
                 {WORLDS.map((w, idx) => {
@@ -191,10 +227,10 @@ export function ReflectPhase({
                   return (
                     <div
                       key={w.id}
-                      className="bg-[#1a0e42]/80 border border-purple-400/30 rounded-xl p-1.5 flex flex-col items-center justify-between text-center min-h-[50px] shadow-sm"
+                      className="bg-[#1a0e42]/80 border border-purple-400/30 rounded-xl p-1.5 flex flex-col items-center justify-between text-center min-h-[46px] shadow-sm"
                     >
-                      <span className="text-[10px] font-black text-slate-300">W{idx + 1}</span>
-                      <span className="text-xs font-900 text-amber-400">
+                      <span className="text-[11px] font-black text-slate-300">W{idx + 1}</span>
+                      <span className="text-xs font-black text-amber-400">
                         {res != null && res > 0 ? `${res}★` : '—'}
                       </span>
                     </div>
@@ -203,39 +239,37 @@ export function ReflectPhase({
               </div>
             </div>
 
-            {/* Bottom Reflection Prompt with Vertex Avatar */}
             <div className="w-full flex items-start gap-3 mb-3 shrink-0">
-              <div className="w-12 h-12 rounded-full bg-[#1e0e4a] border-2 border-cyan-400 flex items-center justify-center text-2xl shadow-lg shrink-0 mt-0.5">
+              <div className="w-12 h-12 rounded-full bg-[#1e0e4a] border-2 border-cyan-400 flex items-center justify-center text-2xl shadow-lg shrink-0 mt-1">
                 🤖
               </div>
 
               <div className="flex-1 flex flex-col text-left">
-                <h3 className="font-display font-900 text-sm sm:text-base text-white mb-1.5 leading-snug">
+                <h3 className="font-display font-black text-sm sm:text-base text-white mb-1 leading-tight">
                   Explain to Vertex: How can you tell a reflex angle from an obtuse angle just by looking at it?
                 </h3>
 
-                <div className="w-full bg-[#0e0626] border-2 border-purple-400/40 rounded-2xl p-3 flex flex-col relative shadow-inner">
+                <div className="w-full bg-[#0e0626] border-2 border-purple-400/40 rounded-2xl p-2.5 flex flex-col relative shadow-inner">
                   <textarea
                     rows="2"
                     value={reflectionText}
-                    onChange={e => setReflectionText(e.target.value)}
-                    placeholder="Dear Vertex, an obtuse angle spreads wide up to 180°, but a reflex angle bends backwards past a straight line..."
-                    className="w-full bg-transparent text-sm font-extrabold text-white placeholder-slate-400 outline-none resize-none font-sans"
+                    onChange={(e) => setReflectionText(e.target.value)}
+                    placeholder="Dear Vertex, an obtuse angle is between 90° and 180°, while a reflex angle bends past a straight line (> 180°)..."
+                    className="w-full bg-transparent text-sm sm:text-base font-bold text-white placeholder-slate-400 outline-none resize-none font-sans"
                   />
-                  <div className="text-[11px] font-black text-slate-400 text-right mt-1">
-                    {charCount} / {minLength} min chars
+                  <div className="text-xs font-black text-slate-300 text-right mt-0.5">
+                    {charCount} / {minLength} min characters
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Complete Lesson Button */}
             <button
               disabled={charCount < minLength}
-              onClick={handleSubmitLesson}
-              className="btn-gold font-display font-900 text-base sm:text-lg px-8 py-2.5 rounded-full shadow-[0_0_25px_rgba(250,204,21,0.65)] hover:scale-105 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+              onClick={handleSubmit}
+              className="btn-gold font-display font-black text-sm sm:text-base px-8 py-2.5 rounded-full shadow-[0_0_25px_rgba(250,204,21,0.65)] hover:scale-105 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
             >
-              Complete AngleQuest! 🎉
+              Complete AngleQuest Mission! 🎖️
             </button>
           </div>
         )}
@@ -244,57 +278,58 @@ export function ReflectPhase({
   );
 }
 
-/**
- * CelebrationScreen Component
- */
-export function CelebrationScreen({ xp, stars, muted, onRestart }) {
+export function CelebrationScreen({ xp, stars, bestStreak = 0, muted = false, onRestart }) {
   useEffect(() => {
+    if (!muted) {
+      narrate(reflectCompleteNarration(), true);
+    }
     try {
       confetti({ particleCount: 160, spread: 90, origin: { y: 0.5 } });
-    } catch (e) {}
-  }, []);
+    } catch (e) {
+      // Ignore
+    }
+    return () => stopNarration();
+  }, [muted]);
 
   return (
     <div className="w-screen h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden select-none z-20 bg-[#0c0424]">
       <FloatingSymbols />
 
-      <div className="w-full max-w-md glass-card flex flex-col items-center text-center fade-in-up z-30 my-auto py-6 px-6">
-        <span className="text-5xl mb-2 animate-bounce">🎓🏗️</span>
+      <div className="w-full max-w-md glass-card flex flex-col items-center text-center fade-in-up z-30 my-auto py-6 px-6 border-2 border-amber-400/50 rounded-3xl bg-[#160a36]/95 shadow-2xl">
+        <span className="text-6xl mb-2 animate-bounce">🎖️🤖</span>
 
         <div className="bg-[#1c0d38] border border-amber-400/40 text-amber-300 text-xs font-bold px-4 py-1 rounded-full mb-2">
-          Secondary 1 Geometry Mastered!
+          Grade 7 Geometry: Types of Angles Mastered!
         </div>
 
-        <h1 className="font-display font-900 text-2xl sm:text-3xl text-white mb-2">
-          AngleQuest Complete!
+        <h1 className="font-display font-black text-2xl sm:text-3xl text-white mb-2">
+          Chief Skyline Engineer!
         </h1>
 
-        <p className="text-slate-100 text-sm sm:text-base mb-4 leading-relaxed font-bold">
-          Congratulations! You've mastered acute, right, obtuse, straight, and reflex angles, protractor measuring, and angle relationships across Skyline Studio!
+        <p className="text-slate-200 text-xs sm:text-sm mb-4 leading-relaxed font-extrabold">
+          Congratulations! You mastered all five angle families, protractor reading, vertically opposite angles, straight-line sums, and 360° point turns across Skyline Studio!
         </p>
 
-        <div className="w-full bg-[#14082c] border border-white/10 rounded-2xl p-4 flex justify-around items-center mb-5">
-          <div className="flex flex-col items-center">
-            <span className="text-amber-400 font-display font-900 text-2xl">{xp} XP</span>
-            <span className="text-slate-200 text-xs font-black">Total Score</span>
+        <div className="grid grid-cols-3 gap-2.5 w-full mb-5">
+          <div className="bg-[#1e1342] border border-purple-400/30 rounded-2xl p-2.5 text-center">
+            <span className="text-[10px] text-slate-400 font-bold block">TOTAL XP</span>
+            <span className="font-display font-black text-xl text-amber-300">{xp}</span>
           </div>
-          <div className="h-8 w-px bg-white/10" />
-          <div className="flex flex-col items-center">
-            <span className="text-amber-300 font-display font-900 text-2xl">{stars} ⭐</span>
-            <span className="text-slate-200 text-xs font-black">Stars Earned</span>
+          <div className="bg-[#1e1342] border border-purple-400/30 rounded-2xl p-2.5 text-center">
+            <span className="text-[10px] text-slate-400 font-bold block">STARS</span>
+            <span className="font-display font-black text-xl text-amber-300">{stars} / 30</span>
           </div>
-          <div className="h-8 w-px bg-white/10" />
-          <div className="flex flex-col items-center">
-            <span className="text-cyan-300 font-display font-900 text-base">Certified</span>
-            <span className="text-slate-200 text-xs font-black">Chief Engineer</span>
+          <div className="bg-[#1e1342] border border-purple-400/30 rounded-2xl p-2.5 text-center">
+            <span className="text-[10px] text-slate-400 font-bold block">STREAK</span>
+            <span className="font-display font-black text-xl text-amber-300">{bestStreak}</span>
           </div>
         </div>
 
         <button
           onClick={onRestart}
-          className="btn-gold text-sm px-8 py-2.5 font-900 cursor-pointer shadow-lg hover:scale-105"
+          className="btn-gold font-display font-black text-base py-3 px-8 rounded-full shadow-xl hover:scale-105 transition cursor-pointer"
         >
-          🔄 Play AngleQuest Again
+          Play AngleQuest Again 🚀
         </button>
       </div>
     </div>

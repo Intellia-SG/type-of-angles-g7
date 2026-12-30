@@ -33,10 +33,13 @@ WORLDS.forEach((world, worldIdx) => {
       if (!Array.isArray(q.options) || q.options.length !== 4) {
         throw new Error(`Options array length must be 4, got ${q.options?.length}`);
       }
-      // 2. Duplicate options check
+      // 2. Duplicate options & zero-degree check
       const uniqueOptions = new Set(q.options);
       if (uniqueOptions.size !== 4) {
         throw new Error(`Duplicate options detected: ${JSON.stringify(q.options)}`);
+      }
+      if (q.options.includes('0°')) {
+        throw new Error(`Invalid 0° option detected: ${JSON.stringify(q.options)}`);
       }
       // 3. Correct answer check
       if (q.options[q.correctIndex] !== q.correctAnswer) {

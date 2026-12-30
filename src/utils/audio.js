@@ -1,25 +1,29 @@
 /**
- * AngleQuest — Audio Engine (ElevenLabs Alice Pipeline)
+ * AngleQuest — Alice-Only Audio Engine (ElevenLabs)
  * Voice: Alice (Clear, Engaging Educator) — Voice ID: Xb7hH8MSUJpSbSDYk0k2
  * Model: eleven_multilingual_v2
- * 
+ *
  * Strict Specification:
- * - Checks audioMap[text] first for pre-generated static .mp3.
- * - If not in audioMap and API key exists, fetches dynamically from ElevenLabs.
- * - NO Web Speech API fallback ever. If audio is unavailable, narration silently skips.
+ * - Uses ONLY Alice voice narration across all phases and modules.
+ * - Checks audioMap[text] first for pre-generated static Alice .mp3 files.
+ * - Optional dynamic fallback only when VITE_ELEVENLABS_API_KEY is configured.
+ * - NO Web Speech API and NO synthetic Web Audio tones.
  */
 import { audioMap } from './audioMap.js';
 import { VOICE_ID, MODEL_ID, STYLE_SETTINGS } from '../config/audio.config.js';
 
 const API_KEY =
-  (typeof import.meta !== 'undefined' && import.meta.env && (import.meta.env.VITE_ELEVENLABS_API_KEY || import.meta.env.ELEVENLABS_API_KEY)) || '';
+  (typeof import.meta !== 'undefined' &&
+    import.meta.env &&
+    (import.meta.env.VITE_ELEVENLABS_API_KEY || import.meta.env.ELEVENLABS_API_KEY)) ||
+  '';
 
 export let audioMuted = false;
 let currentAudioElement = null;
 let currentQueue = 0;
-const dynamicCache = new Map(); // "style::text" -> Promise<blobUrl | null>
-const warmCache = new Map();    // url -> HTMLAudioElement
-const activeAudios = new Set(); // track all currently playing audio instances
+const dynamicCache = new Map();
+const warmCache = new Map();
+const activeAudios = new Set();
 
 export function setMuted(val) {
   audioMuted = val;
@@ -34,7 +38,7 @@ export function isMuted() {
 
 export function stopNarration() {
   currentQueue++;
-  activeAudios.forEach(audio => {
+  activeAudios.forEach((audio) => {
     try {
       audio.pause();
       audio.currentTime = 0;
@@ -59,13 +63,6 @@ async function fetchDynamic(text, style) {
   if (!API_KEY) return null;
 
   const cfg = STYLE_SETTINGS[style] || STYLE_SETTINGS.statement;
-  const voice_settings = {
-    stability: cfg.stability,
-    similarity_boost: cfg.similarity_boost,
-    style: cfg.style,
-    use_speaker_boost: cfg.use_speaker_boost
-  };
-
   try {
     const res = await fetch(
       `https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}?output_format=mp3_44100_128`,
@@ -79,7 +76,12 @@ async function fetchDynamic(text, style) {
         body: JSON.stringify({
           text,
           model_id: MODEL_ID,
-          voice_settings
+          voice_settings: {
+            stability: cfg.stability,
+            similarity_boost: cfg.similarity_boost,
+            style: cfg.style,
+            use_speaker_boost: cfg.use_speaker_boost
+          }
         })
       }
     );
@@ -104,9 +106,6 @@ function warmStatic(url) {
   }
 }
 
-/**
- * Resolve audio URL for text
- */
 export function getAudioUrl(text, style = 'statement') {
   if (!text) return Promise.resolve(null);
 
@@ -123,15 +122,16 @@ export function getAudioUrl(text, style = 'statement') {
 }
 
 function playUrl(url) {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     if (typeof Audio === 'undefined' || !url) return resolve(false);
 
-    // Stop any existing active audio immediately to prevent overlaps
-    activeAudios.forEach(a => {
+    activeAudios.forEach((a) => {
       try {
         a.pause();
         a.currentTime = 0;
-      } catch (e) {}
+      } catch (e) {
+        // ignore
+      }
     });
     activeAudios.clear();
 
@@ -166,26 +166,35 @@ function playUrl(url) {
 }
 
 /**
- * Narrate an array of segments: [{ text, style }, ...]
- * Plays in sequence with eager preloading of next segment.
- * If audio fails or is missing, resolves immediately and moves to next segment.
+ * Narrate an array of Alice segments: [{ text, style }, ...] or a single string.
+ * Plays sequentially with eager preloading and zero overlapping voices.
  */
-export async function narrate(segments, unmuted = true) {
-  if (!unmuted || audioMuted || !segments || segments.length === 0) return;
+export async function narrate(input, unmuted = true) {
+  if (!unmuted || audioMuted || !input) return;
 
-  // Immediately cancel any previous narration queue and audio to prevent voice overlapping
+  const segments = Array.isArray(input)
+    ? input
+    : typeof input === 'string'
+    ? [{ text: input, style: 'statement' }]
+    : [input];
+
+  if (segments.length === 0) return;
+
   stopNarration();
   const myQueue = currentQueue;
 
   for (let i = 0; i < segments.length; i++) {
     if (myQueue !== currentQueue || audioMuted) break;
 
-    const seg = segments[i];
+    const raw = segments[i];
+    const seg = typeof raw === 'string' ? { text: raw, style: 'statement' } : raw;
     if (!seg || !seg.text) continue;
 
-    // Eagerly preload segment i + 1
-    if (i + 1 < segments.length && segments[i + 1]?.text) {
-      getAudioUrl(segments[i + 1].text, segments[i + 1].style || 'statement');
+    if (i + 1 < segments.length) {
+      const next = segments[i + 1];
+      const nextText = typeof next === 'string' ? next : next?.text;
+      const nextStyle = typeof next === 'string' ? 'statement' : next?.style || 'statement';
+      if (nextText) getAudioUrl(nextText, nextStyle);
     }
 
     const url = await getAudioUrl(seg.text, seg.style || 'statement');
@@ -194,7 +203,6 @@ export async function narrate(segments, unmuted = true) {
     if (url) {
       await playUrl(url);
     }
-    // Note: if url is null, no browser TTS is used. It silently completes immediately.
   }
 }
 

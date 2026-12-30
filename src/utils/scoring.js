@@ -2,18 +2,12 @@
  * AngleQuest — Scoring & Gamification Formulas
  */
 
-/**
- * Calculate XP earned for a question
- */
-export function calcXP({ isCorrect, hintsUsed = 0, attempt = 1, streak = 0 }) {
+export function calcXP({ isCorrect = true, hintsUsed = 0, attempt = 1, attempts = 1, streak = 0 }) {
   if (!isCorrect) return 0;
 
   let xp = 10;
-  // Penalty for hints
   xp -= hintsUsed * 2;
-  // First attempt bonus
-  if (attempt === 1) xp += 5;
-  // Streak bonuses
+  if ((attempt || attempts) === 1) xp += 5;
   if (streak >= 10) xp += 10;
   else if (streak >= 5) xp += 5;
   else if (streak >= 3) xp += 2;
@@ -21,16 +15,18 @@ export function calcXP({ isCorrect, hintsUsed = 0, attempt = 1, streak = 0 }) {
   return Math.max(5, xp);
 }
 
-/**
- * Calculate stars for a world (0 to 3) based on correct answers out of 10
- * 9–10 correct = 3★
- * 7–8 correct = 2★
- * 5–6 correct = 1★
- * < 5 = 0★
- */
 export function calcStars(correctCount) {
   if (correctCount >= 9) return 3;
   if (correctCount >= 7) return 2;
   if (correctCount >= 5) return 1;
+  return 0;
+}
+
+export function calcStarsNormalised(correctCount, totalCount) {
+  if (!totalCount || totalCount <= 0) return 0;
+  const pct = correctCount / totalCount;
+  if (pct >= 0.85) return 3;
+  if (pct >= 0.65) return 2;
+  if (pct >= 0.5) return 1;
   return 0;
 }

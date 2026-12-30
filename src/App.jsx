@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { setMuted, isMuted } from './utils/audio.js';
+import React, { useReducer, useState, useEffect, useRef } from 'react';
+import { setMuted, stopNarration } from './utils/audio.js';
 import { useViewport } from './core/hooks/useViewport.js';
 import { checkBadges } from './utils/badgeEngine.js';
 
@@ -8,275 +8,246 @@ import { IntroScreen } from './components/IntroScreen.jsx';
 import { WonderPhase } from './components/phases/WonderPhase.jsx';
 import { StoryPhase } from './components/phases/StoryPhase.jsx';
 import { SimulatePhase } from './components/phases/SimulatePhase.jsx';
-import { KingdomMap } from './components/gamification/KingdomMap.jsx';
 import { PlayPhase } from './components/phases/PlayPhase.jsx';
 import { ReflectPhase, CelebrationScreen } from './components/phases/ReflectPhase.jsx';
-import { BossBattleModal } from './components/quiz/BossBattleModal.jsx';
 import { BadgeNotification } from './components/gamification/BadgeNotification.jsx';
+
+export const PHASES = ['wonder', 'story', 'simulate', 'play', 'reflect'];
+
+const INITIAL_STATE = {
+  phase: 'intro', // 'intro' | 'wonder' | 'story' | 'simulate' | 'play' | 'reflect' | 'celebration'
+  simCompleted: [false, false, false], // 3 sections: A, B, C
+  worldResults: Array(10).fill(null),
+  xp: 0,
+  streak: 0,
+  bestStreak: 0,
+  badges: [],
+  totalCorrect: 0,
+  totalAnswered: 0,
+  bossesDefeated: 0,
+  audioEnabled: true,
+  journeyComplete: false
+};
+
+function appReducer(state, action) {
+  switch (action.type) {
+    case 'SET_PHASE':
+      return { ...state, phase: action.payload };
+
+    case 'COMPLETE_SIM_STATION': {
+      const idx = action.payload;
+      const updated = [...state.simCompleted];
+      updated[idx] = true;
+      return { ...state, simCompleted: updated };
+    }
+
+    case 'UPDATE_SCORE': {
+      const { xpDelta = 0, isCorrect, newBadges = [], worldIdx, stars, bossWon } = action.payload;
+
+      let nextStreak = state.streak;
+      let nextBest = state.bestStreak;
+      let nextCorrect = state.totalCorrect;
+      let nextAnswered = state.totalAnswered;
+      let nextBosses = state.bossesDefeated;
+
+      if (isCorrect !== undefined) {
+        if (isCorrect) {
+          nextStreak += 1;
+          nextBest = Math.max(nextBest, nextStreak);
+          nextCorrect += 1;
+        } else {
+          nextStreak = 0;
+        }
+        nextAnswered += 1;
+      }
+
+      if (bossWon) {
+        nextBosses += 1;
+      }
+
+      const nextResults = [...state.worldResults];
+      if (worldIdx !== undefined && stars !== undefined) {
+        nextResults[worldIdx] = Math.max(nextResults[worldIdx] || 0, stars);
+      }
+
+      return {
+        ...state,
+        xp: state.xp + xpDelta,
+        streak: nextStreak,
+        bestStreak: nextBest,
+        totalCorrect: nextCorrect,
+        totalAnswered: nextAnswered,
+        bossesDefeated: nextBosses,
+        worldResults: nextResults,
+        badges: Array.from(new Set([...state.badges, ...newBadges]))
+      };
+    }
+
+    case 'TOGGLE_AUDIO': {
+      const nextAudio = !state.audioEnabled;
+      setMuted(!nextAudio);
+      return { ...state, audioEnabled: nextAudio };
+    }
+
+    case 'COMPLETE_JOURNEY':
+      return {
+        ...state,
+        journeyComplete: true,
+        phase: 'celebration'
+      };
+
+    case 'RESET_SESSION':
+      stopNarration();
+      return {
+        ...INITIAL_STATE,
+        audioEnabled: state.audioEnabled
+      };
+
+    default:
+      return state;
+  }
+}
 
 export function App() {
   const headerRef = useRef(null);
   useViewport(headerRef);
 
-  const [phase, setPhase] = useState('intro');
-  const [muted, setMutedState] = useState(false);
-  const [xp, setXp] = useState(0);
-  const [worldResults, setWorldResults] = useState(Array(10).fill(null));
-  const [activeWorld, setActiveWorld] = useState(0);
-  const [streak, setStreak] = useState(0);
-  const [bestStreak, setBestStreak] = useState(0);
-  const [done, setDone] = useState(false);
-  const [storySlideInfo, setStorySlideInfo] = useState(null);
+  const [state, dispatch] = useReducer(appReducer, INITIAL_STATE);
+  const [slideInfo, setSlideInfo] = useState(null);
+  const [badgeToast, setBadgeToast] = useState(null);
 
-  // Gamification state
-  const [unlockedBadges, setUnlockedBadges] = useState([]);
-  const [currentBadgeNotice, setCurrentBadgeNotice] = useState(null);
-  const [simStationsCompleted, setSimStationsCompleted] = useState([]);
-  const [bossVictories, setBossVictories] = useState([]);
-  const [totalAnswered, setTotalAnswered] = useState(0);
-  const [totalCorrect, setTotalCorrect] = useState(0);
+  useEffect(() => {
+    const newlyUnlocked = checkBadges(state);
+    if (newlyUnlocked.length > 0) {
+      dispatch({
+        type: 'UPDATE_SCORE',
+        payload: { newBadges: newlyUnlocked.map((b) => b.id) }
+      });
+      setBadgeToast(newlyUnlocked[0]);
+    }
+  }, [
+    state.totalCorrect,
+    state.totalAnswered,
+    state.bestStreak,
+    state.simCompleted,
+    state.worldResults,
+    state.bossesDefeated,
+    state.journeyComplete
+  ]);
 
-  // Active Boss Modal
-  const [bossBattleWorld, setBossBattleWorld] = useState(null);
+  const totalStars = state.worldResults.reduce((a, b) => a + (b || 0), 0);
+  const hasProgress = state.xp > 0 || totalStars > 0 || state.badges.length > 0 || state.simCompleted.some(Boolean);
 
   const completed = {
-    wonder: phase !== 'intro' && phase !== 'wonder',
-    story: !['intro', 'wonder', 'story'].includes(phase),
-    simulate: !['intro', 'wonder', 'story', 'simulate'].includes(phase),
-    practice: worldResults.some(r => r != null && r > 0),
-    reflect: done
-  };
-
-  const totalStars = worldResults.reduce((a, b) => a + (b || 0), 0);
-
-  // Badge trigger verification
-  const evaluateBadges = (stateOverrides = {}) => {
-    const currentState = {
-      unlockedBadges,
-      totalCorrect,
-      streak,
-      bestStreak,
-      simStationsCompleted,
-      worldResults,
-      bossVictories,
-      totalAnswered,
-      reflectCompleted: done,
-      ...stateOverrides
-    };
-
-    const newBadges = checkBadges(currentState);
-    if (newBadges.length > 0) {
-      const newlyAdded = newBadges[0];
-      setUnlockedBadges(prev => [...new Set([...prev, ...newBadges.map(b => b.id)])]);
-      setCurrentBadgeNotice(newlyAdded);
-    }
-  };
-
-  const toggleMute = () => {
-    setMutedState(m => {
-      const next = !m;
-      setMuted(next);
-      return next;
-    });
-  };
-
-  const resetProgress = () => {
-    setXp(0);
-    setWorldResults(Array(10).fill(null));
-    setStreak(0);
-    setBestStreak(0);
-    setDone(false);
-    setStorySlideInfo(null);
-    setActiveWorld(0);
-    setUnlockedBadges([]);
-    setSimStationsCompleted([]);
-    setBossVictories([]);
-    setTotalAnswered(0);
-    setTotalCorrect(0);
+    wonder: state.phase !== 'intro' && state.phase !== 'wonder',
+    story: !['intro', 'wonder', 'story'].includes(state.phase),
+    simulate: state.simCompleted.every(Boolean),
+    play: state.worldResults.some((r) => r != null && r > 0),
+    reflect: state.journeyComplete
   };
 
   const goPhase = (key) => {
-    if (key !== 'story') setStorySlideInfo(null);
-    if (key === 'practice') {
-      setPhase('practice-worlds');
-    } else {
-      setPhase(key);
-    }
-  };
-
-  const handleSimStationCompleted = (stIdx) => {
-    setSimStationsCompleted(prev => {
-      const updated = Array.from(new Set([...prev, stIdx]));
-      evaluateBadges({ simStationsCompleted: updated });
-      return updated;
-    });
-  };
-
-  const handleAnswerLogged = ({ isCorrect, streak: currentStr, totalCorrect: totC }) => {
-    setTotalAnswered(t => t + 1);
-    if (isCorrect) {
-      setTotalCorrect(c => c + 1);
-      setStreak(currentStr);
-      setBestStreak(b => Math.max(b, currentStr));
-      evaluateBadges({
-        totalCorrect: totC,
-        streak: currentStr,
-        totalAnswered: totalAnswered + 1
-      });
-    } else {
-      setStreak(0);
-    }
-  };
-
-  const finishQuiz = (idx, starsEarned) => {
-    if (starsEarned != null) {
-      setWorldResults(prev => {
-        const next = [...prev];
-        next[idx] = Math.max(next[idx] || 0, starsEarned);
-        evaluateBadges({ worldResults: next });
-        return next;
-      });
-    }
-    setPhase('practice-worlds');
-  };
-
-  const handleBossVictory = (boss) => {
-    setBossVictories(prev => {
-      const updated = [...prev, boss.name];
-      setXp(x => x + 50); // Boss bonus XP
-      evaluateBadges({ bossVictories: updated });
-      return updated;
-    });
-    setBossBattleWorld(null);
+    stopNarration();
+    if (key !== 'story') setSlideInfo(null);
+    dispatch({ type: 'SET_PHASE', payload: key });
   };
 
   return (
-    <div className="app-container w-screen h-[100dvh]">
-      {/* Top Navbar */}
-      {phase !== 'intro' && (
+    <div className="app-container h-full w-full flex flex-col relative overflow-hidden">
+      {state.phase !== 'intro' && state.phase !== 'celebration' && (
         <TopNav
           headerRef={headerRef}
-          phase={phase.startsWith('practice') ? 'practice' : phase}
+          phase={state.phase}
           completed={completed}
-          muted={muted}
-          onToggleMute={toggleMute}
+          muted={!state.audioEnabled}
+          onToggleMute={() => dispatch({ type: 'TOGGLE_AUDIO' })}
           onHome={() => {
-            resetProgress();
-            setPhase('intro');
+            setSlideInfo(null);
+            dispatch({ type: 'RESET_SESSION' });
           }}
           onGoPhase={goPhase}
-          slideInfo={phase === 'story' ? storySlideInfo : null}
+          slideInfo={state.phase === 'story' ? slideInfo : null}
+          hasProgress={hasProgress}
         />
       )}
 
-      {/* Floating Badge Notification */}
-      {currentBadgeNotice && (
+      {badgeToast && (
         <BadgeNotification
-          badge={currentBadgeNotice}
-          onClose={() => setCurrentBadgeNotice(null)}
+          badge={badgeToast}
+          onClose={() => setBadgeToast(null)}
         />
       )}
 
-      {/* Boss Battle Modal */}
-      {bossBattleWorld && (
-        <BossBattleModal
-          world={bossBattleWorld}
-          muted={muted}
-          onClose={() => setBossBattleWorld(null)}
-          onVictory={handleBossVictory}
-        />
-      )}
-
-      {/* Main Viewport Content Area */}
-      <main
-        className={`flex-1 min-h-0 flex flex-col relative overflow-hidden ${
-          phase !== 'intro' ? 'main-content' : ''
-        }`}
-      >
-        {phase === 'intro' && (
+      <main className={`app-main flex-1 flex flex-col min-h-0 w-full overflow-hidden relative`}>
+        {state.phase === 'intro' && (
           <IntroScreen
-            onBegin={() => {
-              resetProgress();
-              setPhase('wonder');
-            }}
+            onBegin={() => goPhase('wonder')}
           />
         )}
 
-        {phase === 'wonder' && (
+        {state.phase === 'wonder' && (
           <WonderPhase
-            muted={muted}
-            onNext={() => setPhase('story')}
+            muted={!state.audioEnabled}
+            onNext={() => goPhase('story')}
           />
         )}
 
-        {phase === 'story' && (
+        {state.phase === 'story' && (
           <StoryPhase
-            muted={muted}
-            onSlideChange={(current, total) => setStorySlideInfo({ current, total })}
-            onDone={() => {
-              setStorySlideInfo(null);
-              setPhase('simulate');
-            }}
+            muted={!state.audioEnabled}
+            onSlideChange={(current, total) => setSlideInfo({ current, total })}
+            onDone={() => goPhase('simulate')}
           />
         )}
 
-        {phase === 'simulate' && (
+        {state.phase === 'simulate' && (
           <SimulatePhase
-            muted={muted}
-            onStationCompleted={handleSimStationCompleted}
-            onNext={() => setPhase('practice-worlds')}
+            muted={!state.audioEnabled}
+            simCompleted={state.simCompleted}
+            onCompleteStation={(idx) => dispatch({ type: 'COMPLETE_SIM_STATION', payload: idx })}
+            onNext={() => goPhase('play')}
           />
         )}
 
-        {phase === 'practice-worlds' && !done && (
-          <KingdomMap
-            worldResults={worldResults}
-            unlockedBadges={unlockedBadges}
-            onPlayWorld={(idx) => {
-              setActiveWorld(idx);
-              setPhase('practice-quiz');
-            }}
-            onFightBoss={(world) => setBossBattleWorld(world)}
-            onGoReflect={() => setPhase('reflect')}
-          />
-        )}
-
-        {phase === 'practice-quiz' && (
+        {state.phase === 'play' && (
           <PlayPhase
-            worldIndex={activeWorld}
-            muted={muted}
-            addXp={(n) => setXp(x => x + n)}
-            onAnswerLogged={handleAnswerLogged}
-            onFinish={finishQuiz}
+            muted={!state.audioEnabled}
+            xp={state.xp}
+            streak={state.streak}
+            bestStreak={state.bestStreak}
+            totalCorrect={state.totalCorrect}
+            totalAnswered={state.totalAnswered}
+            simCompleted={state.simCompleted}
+            badges={state.badges}
+            worldResults={state.worldResults}
+            onUpdateScore={(payload) => dispatch({ type: 'UPDATE_SCORE', payload })}
+            onGoReflect={() => goPhase('reflect')}
           />
         )}
 
-        {phase === 'reflect' && !done && (
+        {state.phase === 'reflect' && (
           <ReflectPhase
-            xp={xp}
+            xp={state.xp}
             stars={totalStars}
-            bestStreak={bestStreak}
-            worldResults={worldResults}
-            muted={muted}
-            onComplete={() => {
-              setDone(true);
-              evaluateBadges({ reflectCompleted: true });
-            }}
+            bestStreak={state.bestStreak}
+            worldResults={state.worldResults}
+            muted={!state.audioEnabled}
+            onComplete={() => dispatch({ type: 'COMPLETE_JOURNEY' })}
           />
         )}
 
-        {done && (
+        {state.phase === 'celebration' && (
           <CelebrationScreen
-            xp={xp}
+            xp={state.xp}
             stars={totalStars}
-            muted={muted}
-            onRestart={() => {
-              resetProgress();
-              setPhase('intro');
-            }}
+            bestStreak={state.bestStreak}
+            muted={!state.audioEnabled}
+            onRestart={() => dispatch({ type: 'RESET_SESSION' })}
           />
         )}
       </main>
     </div>
   );
 }
+
+export default App;

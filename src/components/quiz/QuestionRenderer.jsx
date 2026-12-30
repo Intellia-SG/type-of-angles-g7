@@ -1,102 +1,90 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { AngleVisual } from '../shared/AngleVisual.jsx';
 
-/**
- * QuestionRenderer Component
- * Displays the diagram, prompt, 4 options in 2x2 grid, and hint buttons.
- */
 export function QuestionRenderer({
-  qData,
-  selectedIdx,
+  question,
+  selectedOption = null,
   onSelectOption,
-  disabled = false,
-  showHints = true
+  showHints = false,
+  hintLevel = 0,
+  onUseHint,
+  disabled = false
 }) {
-  const [hintLevel, setHintLevel] = useState(0);
+  if (!question) return null;
 
-  if (!qData) return null;
-
-  const handleUseHint = () => {
-    if (hintLevel < 2) {
-      setHintLevel(l => l + 1);
-    }
-  };
+  const hasVisual = question.visual && question.visual !== 'none';
 
   return (
-    <div className="w-full flex flex-col items-center gap-2.5 sm:gap-3 flex-1 min-h-0">
-      {/* Inner Dark Question Box with Gold Rule Pill Badge */}
-      <div className="w-full bg-[#0c0520] border-2 border-purple-400/30 rounded-2xl p-2 sm:p-3 flex flex-col items-center relative shadow-inner">
-        {/* Rule Pill Badge on Top Edge */}
-        <div className="bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-display font-900 text-[11px] sm:text-xs px-3.5 py-0.5 rounded-full shadow-[0_0_18px_rgba(250,204,21,0.7)] absolute -top-3 tracking-wider uppercase">
-          ✦ {qData.ruleTag || 'ANGLE RULE'}
-        </div>
+    <div className="w-full flex flex-col items-center gap-2 sm:gap-2.5 max-w-3xl sm:max-w-4xl my-auto">
+      {/* Concept Tag Pill */}
+      <div className="inline-flex items-center gap-2 bg-[#2a1752] border border-purple-400/40 px-3.5 py-0.5 rounded-full text-purple-200 text-xs font-bold uppercase tracking-wider shrink-0">
+        <span>📐</span>
+        <span>{question.ruleTag || question.category || 'Angle Engineering'}</span>
+      </div>
 
-        {/* SVG Visual Diagram */}
-        <div className="my-1 shrink-0 flex items-center justify-center">
+      {/* Main Question Text */}
+      <h3 className="font-display font-black text-base sm:text-xl md:text-2xl text-white text-center leading-snug max-w-3xl shrink-0 px-2">
+        {question.questionText}
+      </h3>
+
+      {/* Visual Diagram */}
+      {hasVisual && (
+        <div className="w-full max-w-md sm:max-w-lg bg-[#120726]/90 border-2 border-purple-400/35 rounded-2xl p-2 flex items-center justify-center shadow-2xl relative shrink-0">
           <AngleVisual
-            type={qData.visual || 'single'}
-            data={{ ...(qData.visualData || {}), size: 165 }}
+            type={question.visual || 'single'}
+            data={{ ...(question.visualData || {}), size: 155 }}
             compact={true}
           />
         </div>
+      )}
 
-        {/* Question Text */}
-        <p className="font-display font-900 text-white text-base sm:text-lg md:text-xl max-w-2xl text-center leading-snug mt-1">
-          {qData.questionText}
-        </p>
-
-        {/* Hints Display */}
-        {hintLevel >= 1 && (
-          <div className="w-full max-w-xl bg-amber-950/70 border border-amber-400/50 rounded-xl p-2 mt-1.5 text-xs sm:text-sm text-amber-200 font-bold text-left fade-in-up">
-            <span className="text-amber-400 font-black block">💡 Hint 1:</span>
-            {qData.hint1}
-          </div>
-        )}
-        {hintLevel >= 2 && (
-          <div className="w-full max-w-xl bg-cyan-950/70 border border-cyan-400/50 rounded-xl p-2 mt-1 text-xs sm:text-sm text-cyan-200 font-bold text-left fade-in-up">
-            <span className="text-cyan-400 font-black block">🔍 Hint 2 (Step):</span>
-            {qData.hint2}
-          </div>
-        )}
-
-        {/* Hint Trigger Button */}
-        {showHints && hintLevel < 2 && (
-          <button
-            onClick={handleUseHint}
-            className="mt-1 text-xs sm:text-sm font-bold text-amber-300/90 hover:text-amber-300 underline cursor-pointer flex items-center gap-1"
-          >
+      {/* Hint Banner */}
+      {hintLevel > 0 && (
+        <div className="w-full max-w-2xl bg-amber-950/70 border border-amber-400/60 rounded-xl p-2 text-left fade-in-up shrink-0">
+          <div className="flex items-center gap-2 text-amber-300 font-bold text-xs uppercase mb-0.5">
             <span>💡</span>
-            <span>{hintLevel === 0 ? 'Need a hint?' : 'Show arithmetic step'}</span>
-          </button>
-        )}
-      </div>
+            <span>Vertex Clue #{hintLevel}</span>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-100 font-extrabold leading-snug">
+            {hintLevel === 1 ? question.hint1 : question.hint2}
+          </p>
+        </div>
+      )}
 
-      {/* 4 Option Buttons (2x2 Grid) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full mt-1 shrink-0">
-        {qData.options.map((opt, idx) => {
-          let btnStyle = "bg-[#14082e]/95 border-2 border-purple-400/30 text-white hover:border-cyan-400 hover:bg-[#1f0f45]";
-          if (selectedIdx != null) {
-            if (idx === qData.correctIndex) {
-              btnStyle = "bg-emerald-600 text-white border-2 border-emerald-300 font-900 shadow-[0_0_20px_rgba(52,211,153,0.65)] scale-[1.02]";
-            } else if (idx === selectedIdx) {
-              btnStyle = "bg-rose-600 text-white border-2 border-rose-300 font-900 animate-shake";
-            } else {
-              btnStyle = "bg-[#100724]/40 border-2 border-white/10 text-slate-400 opacity-40";
-            }
-          }
-
+      {/* 4 Options Grid (A/B/C/D) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 w-full max-w-2xl sm:max-w-3xl shrink-0">
+        {question.options.map((opt, idx) => {
+          const isSelected = selectedOption === opt;
           return (
             <button
               key={idx}
-              disabled={disabled || selectedIdx != null}
-              onClick={() => onSelectOption(idx)}
-              className={`py-2.5 sm:py-3.5 px-3 sm:px-4 rounded-xl font-display font-900 text-sm sm:text-base md:text-lg transition-all duration-200 cursor-pointer text-center shadow-md ${btnStyle}`}
+              disabled={disabled}
+              onClick={() => onSelectOption(opt)}
+              className={`py-2.5 sm:py-3 px-4 rounded-2xl border-2 font-display font-black text-sm sm:text-base flex items-center justify-between text-left transition-all duration-150 cursor-pointer ${
+                isSelected
+                  ? 'border-amber-400 bg-[#351b68] text-white shadow-[0_0_18px_rgba(250,204,21,0.5)] scale-[1.02]'
+                  : 'border-white/15 bg-[#170b33]/90 text-slate-100 hover:border-amber-400/50 hover:bg-[#201042]'
+              } disabled:cursor-not-allowed`}
             >
-              {opt}
+              <span className="flex-1 font-bold">{opt}</span>
+              <span className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-xs text-slate-200 ml-2 shrink-0">
+                {String.fromCharCode(65 + idx)}
+              </span>
             </button>
           );
         })}
       </div>
+
+      {/* Hint Trigger Button */}
+      {showHints && hintLevel < 2 && (
+        <button
+          onClick={onUseHint}
+          disabled={disabled}
+          className="text-xs sm:text-sm text-amber-300 hover:text-amber-200 font-extrabold flex items-center gap-1.5 underline cursor-pointer shrink-0"
+        >
+          <span>💡 Need a hint? ({2 - hintLevel} remaining)</span>
+        </button>
+      )}
     </div>
   );
 }

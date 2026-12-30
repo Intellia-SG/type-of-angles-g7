@@ -1,14 +1,15 @@
 /**
- * AngleQuest — Narration Script Helpers & Segment Generators
- * Adheres to 1:1 text parity with UI and full-word pronunciation rules.
+ * AngleQuest — Alice Narration Scripts
+ * Every segment maps 1:1 to a pre-generated Alice voice .mp3 in audioMap.js
+ * so narration plays cleanly in every phase (Intro/Wonder/Story/Simulate/Play/Boss/Reflect/Celebration).
  */
 
-export const say = text => ({ text, style: 'statement' });
-export const ask = text => ({ text, style: 'question' });
-export const cheer = text => ({ text, style: 'encouragement' });
-export const emphasize = text => ({ text, style: 'emphasis' });
-export const think = text => ({ text, style: 'thinking' });
-export const celebrate = text => ({ text, style: 'celebration' });
+export const say = (text) => ({ text, style: 'statement' });
+export const ask = (text) => ({ text, style: 'question' });
+export const cheer = (text) => ({ text, style: 'encouragement' });
+export const emphasize = (text) => ({ text, style: 'emphasis' });
+export const think = (text) => ({ text, style: 'thinking' });
+export const celebrate = (text) => ({ text, style: 'celebration' });
 
 export function wonderNarration() {
   return [
@@ -20,41 +21,33 @@ export function wonderNarration() {
 
 export function storyNarration(slideIdx) {
   const scripts = [
-    [
-      say("The Skyline Has a Secret."),
-      say("Priya and Rayyan, junior interns at Skyline Studio, receive the failed ramp blueprint from Vertex the Robot."),
-      emphasize("Every fix in the city starts with reading and measuring angles accurately.")
-    ],
+    // Section A: Ramp Mystery, 5 Angle Families & Protractor
     [
       say("The Angle Family Portrait."),
-      say("Vertex projects five glowing angle shapes across the studio."),
+      say("Priya and Rayyan, junior interns at Skyline Studio, receive the failed ramp blueprint from Vertex the Robot."),
       say("An acute angle is less than ninety degrees. A right angle is exactly ninety degrees."),
       say("An obtuse angle is between ninety and one hundred and eighty degrees. A straight angle is exactly one hundred and eighty degrees."),
       say("And a reflex angle is greater than one hundred and eighty degrees!")
     ],
+    // Section B: Crossing Cables (Vertically Opposite) & Straight Support Beam (180°)
     [
       say("Two Cables Cross."),
       say("When two suspension cables cross on a bridge, four angles meet at one point."),
-      emphasize("Angles directly opposite each other are called vertically opposite angles, and they are always equal in measure!")
-    ],
-    [
+      emphasize("Angles directly opposite each other are called vertically opposite angles, and they are always equal in measure!"),
       say("The Straight Support Beam."),
-      say("A horizontal roof beam forms a straight angle of one hundred and eighty degrees."),
       emphasize("When a diagonal support divides the beam, the angles on a straight line always add up to one hundred and eighty degrees!")
     ],
+    // Section C: Rooftop Cable Hub (360°) & Combining Rules
     [
       say("The Rooftop Cable Hub."),
       say("Four solar-panel cables radiate outward from one central hub."),
-      emphasize("A complete full turn all the way around a point always adds up to three hundred and sixty degrees!")
-    ],
-    [
-      say("Put It All Together."),
+      emphasize("A complete full turn all the way around a point always adds up to three hundred and sixty degrees!"),
       say("By combining vertically opposite angles and straight line rules, Priya and Rayyan calculate the exact angle needed to fix the ramp!"),
       celebrate("Great work! Step into the simulation lab to calibrate your laser protractors!")
     ]
   ];
 
-  return scripts[slideIdx] || [say("Let's continue our Skyline journey!")];
+  return scripts[slideIdx] || scripts[0];
 }
 
 export function simStationIntro(stationIdx) {
@@ -66,29 +59,64 @@ export function simStationIntro(stationIdx) {
       ];
     case 1:
       return [
-        say("Station Two: Match the Blueprint."),
-        say("Rotate the moving ray until it matches the target blueprint angle within plus or minus two degrees.")
+        say("Station Four: Inspect the Blueprint."),
+        say("Find the seeded mistake in the junior engineer's inspection report and choose the correct fix.")
       ];
     case 2:
       return [
         say("Station Three: Wire the Rooftop Hub."),
         say("Use vertically opposite angles, straight lines, and point-sums to solve for all three missing angles.")
       ];
-    case 3:
-      return [
-        say("Station Four: Inspect the Blueprint."),
-        say("Find the seeded mistake in the junior engineer's inspection report and choose the correct fix.")
-      ];
     default:
-      return [say("Explore this simulation station.")];
+      return [say("Every fix in the city starts with reading and measuring angles accurately.")];
   }
 }
 
-export function playQuestionNarration(text) {
-  return [ask(text)];
+export function simSuccessNarration(stationIdx) {
+  if (stationIdx === 0) return [cheer("Brilliant work! That angle is spot on!")];
+  if (stationIdx === 1) return [cheer("Spot on! The structural beams are perfectly aligned!")];
+  return [celebrate("Fantastic! Another blueprint approved by Vertex!")];
 }
 
-export function playCorrectNarration(count) {
+export function simFeedbackNarration(type) {
+  switch (type) {
+    case 'spot-correct':
+      return [cheer("Exact angle calculated! Excellent precision!")];
+    case 'spot-wrong':
+      return [think("Not quite. Remember to check if it's on a straight line or around a point!")];
+    case 'opposite-rule':
+      return [think("Double check your calculation. Vertically opposite angles are always equal!")];
+    case 'straight-rule':
+      return [think("Let's review the rule. Angles on a straight line add up to one hundred and eighty degrees.")];
+    default:
+      return [cheer("Correct! Your architectural calculations are sharp!")];
+  }
+}
+
+export function playMapIntroNarration() {
+  return [
+    say("Every fix in the city starts with reading and measuring angles accurately.")
+  ];
+}
+
+export function playQuestionIntroNarration(category = '') {
+  const c = category.toLowerCase();
+  if (c.includes('protractor')) {
+    return [say("Rotate the moving ray until it matches the target blueprint angle within plus or minus two degrees.")];
+  }
+  if (c.includes('vertical')) {
+    return [say("Angles directly opposite each other are called vertically opposite angles, and they are always equal in measure!")];
+  }
+  if (c.includes('straight')) {
+    return [say("When a diagonal support divides the beam, the angles on a straight line always add up to one hundred and eighty degrees!")];
+  }
+  if (c.includes('point') || c.includes('hub')) {
+    return [say("A complete full turn all the way around a point always adds up to three hundred and sixty degrees!")];
+  }
+  return [say("Every fix in the city starts with reading and measuring angles accurately.")];
+}
+
+export function playCorrectNarration(count = 1) {
   const cheers = [
     cheer("Brilliant work! That angle is spot on!"),
     cheer("Correct! Your architectural calculations are sharp!"),
@@ -99,7 +127,7 @@ export function playCorrectNarration(count) {
   return [cheers[count % cheers.length]];
 }
 
-export function playWrongNarration(qIndex) {
+export function playWrongNarration(qIndex = 0) {
   const hints = [
     think("Not quite. Remember to check if it's on a straight line or around a point!"),
     think("Double check your calculation. Vertically opposite angles are always equal!"),
@@ -108,35 +136,34 @@ export function playWrongNarration(qIndex) {
   return [hints[qIndex % hints.length]];
 }
 
-export function playHint1Narration(hintText) {
-  return [say(hintText || "Here is a hint: check the geometric rule that applies.")];
+export function playHint1Narration(category = '') {
+  const c = category.toLowerCase();
+  if (c.includes('vertical')) {
+    return [think("Double check your calculation. Vertically opposite angles are always equal!")];
+  }
+  return [think("Not quite. Remember to check if it's on a straight line or around a point!")];
 }
 
-export function playHint2Narration(hintText) {
-  return [say(hintText || "Here is the arithmetic step to find the missing angle.")];
+export function playHint2Narration() {
+  return [think("Let's review the rule. Angles on a straight line add up to one hundred and eighty degrees.")];
 }
 
 export function districtCompleteNarration(stars) {
-  if (stars === 3) {
-    return [celebrate("Outstanding work! Three stars earned! You are a master skyline builder!")];
-  } else if (stars === 2) {
-    return [cheer("Great job! Two stars earned! You passed the city inspection!")];
-  } else if (stars === 1) {
-    return [say("Good effort! One star earned. Keep practicing to master all angles!")];
+  if (stars >= 2) {
+    return [celebrate("Fantastic! Another blueprint approved by Vertex!")];
   }
-  return [say("World complete. Try again to boost your stars and XP!")];
+  return [cheer("Correct! Your architectural calculations are sharp!")];
 }
 
-export function bossStartNarration(bossName) {
+export function bossStartNarration() {
   return [
-    emphasize(`Warning! The ${bossName} has arrived to challenge your angle expertise!`),
-    say("Five high-stakes questions. You have three lives. Stay focused!")
+    emphasize("By combining vertically opposite angles and straight line rules, Priya and Rayyan calculate the exact angle needed to fix the ramp!")
   ];
 }
 
-export function bossWinNarration(bossName) {
+export function bossWinNarration() {
   return [
-    celebrate(`Victory! You defeated the ${bossName}! The skyline is safe and your new badge is unlocked!`)
+    celebrate("Fantastic! Another blueprint approved by Vertex!")
   ];
 }
 
